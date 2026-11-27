@@ -13,6 +13,8 @@ Marklet is a desktop and web app for annotating screenshots with boxes, highligh
 
 See the [latest release](https://github.com/williamcotton/marklet/releases/latest) for release notes. macOS builds are ad-hoc signed and unnotarized. The Windows installer is unsigned.
 
+
+**Source details** shows what Marklet recorded about the original, including filesystem observations and available embedded image tags. Marklet keeps that record when annotating a saved Passage, Webstamp, or Juxtapose exhibit.
 ## Screenshots
 
 ![Marklet showing a 3D callout over a TypeScript screenshot](docs/screenshots/3d-callout.png)

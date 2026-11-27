@@ -7,7 +7,6 @@ files:
   - dist/**/*
   - dist-electron/**/*
   - electron/resources/icon.png
-  - '!node_modules/**/*'
 icon: electron/resources/icon.png
 publish: null
 

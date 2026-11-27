@@ -1,4 +1,5 @@
-import { archiveLimits, imageDimensions, openArchive, readJson, sha256, writeArchive, type Asset, type Manifest, type Representation, type Snapshot } from '@evidenceworks/document'
+import { archiveLimits, imageDimensions, openArchive, readJson, sha256, writeArchive, type Asset, type Manifest, type Representation, type Snapshot, type FileObservation } from '@evidenceworks/document'
+import { readImageMetadata } from '@evidenceworks/document/image-metadata'
 import { toolNames, type Mark } from './annotations'
 import { calloutVariants, magnifications } from './callouts'
 
@@ -53,12 +54,13 @@ function validMark(value: unknown): value is Mark {
     && (value.type !== 'callout' || validCallout(value.callout))
 }
 
-export async function imageProject(file: Blob, name: string, imageName: string): Promise<Project> {
+export async function imageProject(file: Blob, name: string, imageName: string, filesystem?: FileObservation): Promise<Project> {
   if (!file.size || file.size > archiveLimits.payload) throw new Error('Choose a nonempty image no larger than 160 MiB.')
   const bytes = new Uint8Array(await file.arrayBuffer())
+  const embedded = await readImageMetadata(bytes)
   const asset: Asset = {
     id: 'image', path: 'assets/image', mediaType: file.type || 'application/octet-stream', sha256: await sha256(bytes),
-    provenance: { type: 'imported-image', filename: imageName, importedAt: new Date().toISOString(), attribution: 'recorded', recordedBy: 'marklet' },
+    provenance: { type: 'imported-image', filename: imageName, importedAt: new Date().toISOString(), attribution: 'recorded', recordedBy: 'marklet', metadata: { filesystem, embedded } },
   }
   return newProject(name, imageName, asset.id, [asset], [], new Map([[asset.path, bytes]]))
 }
@@ -69,8 +71,8 @@ export async function readProject(file: File) {
   const { manifest, readPath } = archive
   const { application, formatVersion, title, id, createdAt } = manifest.document
   if (application !== 'marklet') {
-    if (application !== 'webstamp' && application !== 'juxtapose') {
-      throw new Error('Choose a Webstamp, Juxtapose, or Marklet document.')
+    if (application !== 'webstamp' && application !== 'juxtapose' && manifest.passage === undefined) {
+      throw new Error('Choose a Webstamp, Juxtapose, Passage, or Marklet document.')
     }
     const snapshot = await archive.readSnapshot()
     const files = new Map([...snapshot.files].map(([path, bytes]) => [`imports/${path}`, bytes]))

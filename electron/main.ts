@@ -1,6 +1,8 @@
-import { app, BrowserWindow, dialog, net, protocol } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, protocol } from 'electron'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { archiveLimits } from '@evidenceworks/document'
+import { readLocalFile } from '@evidenceworks/document/local-file'
 import { installMenu } from './menu.js'
 
 const editorUrl = 'marklet://app/'
@@ -46,6 +48,12 @@ async function serveEditor(request: Request) {
   }
 }
 
+ipcMain.handle('source:read', (event, path: unknown) => {
+  if (event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url !== editorUrl ||
+      typeof path !== 'string' || !isAbsolute(path)) throw new Error('Choose a local image.')
+  return readLocalFile(path, archiveLimits.payload)
+})
+
 function openEditor() {
   const window = new BrowserWindow({
     title: 'Marklet',
@@ -55,7 +63,10 @@ function openEditor() {
     minHeight: 580,
     backgroundColor: '#faf8f3',
     ...(process.platform === 'linux' ? { icon: join(app.getAppPath(), 'electron/resources/icon.png') } : {}),
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
+      sandbox: true, contextIsolation: true, nodeIntegration: false,
+    },
   })
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

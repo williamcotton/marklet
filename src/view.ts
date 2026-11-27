@@ -120,12 +120,13 @@ export const editorMarkup = `
   </main>
 
   <input id="image-input" type="file" accept="image/*" hidden>
-  <input id="project-input" type="file" accept=".marklet,.webstamp,.juxtapose" hidden>
+  <input id="project-input" type="file" accept=".marklet,.webstamp,.juxtapose,.passage" hidden>
   <output id="toast" class="toast" role="status" hidden></output>
 
   <dialog id="source-dialog" aria-labelledby="source-title">
     <div class="dialog-heading"><h2 id="source-title">Source details</h2><button class="icon-button" type="button" data-close aria-label="Close dialog">${icon('x')}</button></div>
     <dl class="dialog-body" id="source-summary"></dl>
+    <div id="source-metadata-groups"></div>
     <form id="source-form">
       <div class="dialog-body">
         <label for="source-description">Source description</label>

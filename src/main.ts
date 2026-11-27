@@ -1,6 +1,7 @@
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/inter'
-import { fitsDisplayImage, imageLimits } from '@evidenceworks/document'
+import { filePickerObservation, fitsDisplayImage, imageLimits, metadataGroups } from '@evidenceworks/document'
+import type {} from '../electron/bridge'
 import './style.css'
 import { contains, defaultStyles, drawMark, drawSelection, hitsMark, moveMark, resizeHandles, resizeMark, toolNames, type Mark, type MarkTool, type Point, type ResizeHandle, type Style, type Tool } from './annotations'
 import { calloutSource, clampPoint, compositionSize, defaultCallout, drawComposition, layoutCallout, magnifications, moveCalloutSource, validCrop, type CalloutOptions } from './callouts'
@@ -481,16 +482,19 @@ function installProject(next: Project, nextImage: HTMLImageElement) {
   area.scrollTo(0, 0)
 }
 
-async function openFile(file: File, kind?: 'image' | 'project') {
-  const isProject = kind ? kind === 'project' : /\.(marklet|webstamp|juxtapose)$/i.test(file.name)
+async function openFile(file: File, kind?: 'image' | 'project' | 'clipboard') {
+  const isProject = kind ? kind === 'project' : /\.(marklet|webstamp|juxtapose|passage)$/i.test(file.name)
   if (project && project !== savedProject && !window.confirm('Replace this project and discard unsaved changes?')) return
   const previous = project
   const request = ++openRequest
   loading = true
   renderHeader()
   try {
+    const local = !isProject && kind !== 'clipboard' ? await window.markletDesktop?.readSource(file) : undefined
+    const observed = kind === 'clipboard' ? undefined : local?.filesystem ?? filePickerObservation(file)
+    const image = local ? new Blob([local.bytes], { type: file.type }) : file
     const { project: next, native } = isProject ? await readProject(file) : {
-      project: await imageProject(file, file.name.replace(/\.[^.]+$/, '') || 'Untitled project', file.name || 'Pasted image'),
+      project: await imageProject(image, file.name.replace(/\.[^.]+$/, '') || 'Untitled project', file.name || 'Pasted image', observed),
       native: false,
     }
     const decoded = await loadProjectImage(next)
@@ -591,6 +595,8 @@ function openSourceDetails() {
   if (!project) return
   const summary = element('source-summary')
   summary.replaceChildren()
+  const groups = element('source-metadata-groups')
+  groups.replaceChildren()
   for (const entry of project.assets) {
     const provenance = entry.provenance
     const fields: [string, unknown][] = [
@@ -602,6 +608,8 @@ function openSourceDetails() {
       ['Commit', provenance?.commit],
       ['Source description', provenance?.userSupplied?.description],
       ['Production identifier', provenance?.userSupplied?.productionId],
+      ['Imported', provenance?.importedAt],
+      ['SHA-256', entry.sha256],
     ]
     for (const [label, value] of fields) {
       if (typeof value !== 'string' || !value) continue
@@ -610,6 +618,24 @@ function openSourceDetails() {
       term.textContent = label
       detail.textContent = value
       summary.append(term, detail)
+    }
+    if (!provenance?.metadata) continue
+    for (const group of metadataGroups(provenance.metadata)) {
+      const details = document.createElement('details')
+      const heading = document.createElement('summary')
+      heading.textContent = group.name
+      if (project.assets.length > 1) heading.textContent += ' · ' + String(provenance.filename ?? entry.id)
+      const values = document.createElement('dl')
+      for (const field of group.fields) {
+        const key = document.createElement('dt')
+        key.textContent = field.name
+        const value = document.createElement('dd')
+        value.textContent = field.value
+        if (field.rawValue !== undefined) value.title = field.rawValue
+        values.append(key, value)
+      }
+      details.append(heading, values)
+      groups.append(details)
     }
   }
   const source = editableSource(project)
@@ -915,7 +941,7 @@ document.addEventListener('paste', event => {
   const pasted = imageItem?.getAsFile()
   if (pasted) {
     event.preventDefault()
-    void openFile(pasted, 'image')
+    void openFile(pasted, 'clipboard')
   }
 })
 

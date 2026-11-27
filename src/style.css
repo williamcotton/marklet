@@ -339,3 +339,7 @@ dialog textarea { display: block; resize: vertical; min-height: 90px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+#source-metadata-groups:not(:empty) { display: grid; gap: 8px; padding: 0 16px 16px; }
+#source-metadata-groups summary { cursor: pointer; font-weight: 650; }
+#source-metadata-groups dl { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px 12px; overflow-wrap: anywhere; }
+#source-metadata-groups dd { margin: 0; white-space: pre-wrap; }

@@ -31,6 +31,8 @@ Add outlined boxes, highlights, arrows, and text to explain the rest of the scre
 
 Open a **.webstamp** file to annotate its capture. **Source details** shows the captured URL and timestamp. A saved **.marklet** project contains the editable layers, the original capture, and an annotated image. Export PNG or JPEG for use outside Evidence Works.
 
+Use **Open in Marklet** in an Evidence Works capture or comparison app to start a new project with its rendered view and retained sources. Opening a native `.marklet` file also restores its editable layers.
+
 ## Run from source
 
 Use Node.js 24 LTS.

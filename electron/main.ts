@@ -54,7 +54,7 @@ ipcMain.handle('source:read', (event, path: unknown) => {
   return readLocalFile(path, archiveLimits.payload)
 })
 
-function openEditor() {
+function openEditor(file?: { name: string; bytes: Uint8Array<ArrayBuffer> }) {
   const window = new BrowserWindow({
     title: 'Marklet',
     width: 1280,
@@ -71,6 +71,7 @@ function openEditor() {
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', event => event.preventDefault())
+  if (file) window.webContents.once('did-finish-load', () => window.webContents.send('project:open', file))
   window.webContents.on('will-prevent-unload', event => {
     const choice = dialog.showMessageBoxSync(window, {
       type: 'warning',
@@ -88,10 +89,34 @@ function openEditor() {
   return window
 }
 
+const documentExtension = /\.(marklet|ew-annotate|passage|webstamp|juxtapose)$/iu
+const pendingDocuments: string[] = []
+let ready = false
+
+async function openDocument(path: string) {
+  if (!documentExtension.test(path)) return
+  if (!ready) { pendingDocuments.push(path); return }
+  try {
+    openEditor(await readLocalFile(path, archiveLimits.bytes))
+  } catch (error) {
+    dialog.showErrorBox('Could not open Marklet document', error instanceof Error ? error.message : String(error))
+  }
+}
+
+function openArguments(args: string[], cwd: string) {
+  for (const value of args.filter(argument => !argument.startsWith('-') && documentExtension.test(argument))) {
+    try { void openDocument(value.startsWith('file://') ? fileURLToPath(value) : resolve(cwd, value)) } catch { /* Invalid file URL. */ }
+  }
+}
+
+app.on('open-file', (event, path) => { event.preventDefault(); void openDocument(path) })
+openArguments(process.argv.slice(app.isPackaged ? 1 : 2), process.cwd())
 void app.whenReady().then(() => {
   protocol.handle('marklet', serveEditor)
-  installMenu(openEditor, editorUrl)
-  openEditor()
+  installMenu(() => openEditor(), editorUrl)
+  ready = true
+  if (!pendingDocuments.length) openEditor()
+  for (const path of pendingDocuments.splice(0)) void openDocument(path)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) openEditor()
   })

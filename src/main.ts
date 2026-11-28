@@ -483,7 +483,7 @@ function installProject(next: Project, nextImage: HTMLImageElement) {
 }
 
 async function openFile(file: File, kind?: 'image' | 'project' | 'clipboard') {
-  const isProject = kind ? kind === 'project' : /\.(marklet|webstamp|juxtapose|passage)$/i.test(file.name)
+  const isProject = kind ? kind === 'project' : /\.(marklet|ew-annotate|webstamp|juxtapose|passage)$/i.test(file.name)
   if (project && project !== savedProject && !window.confirm('Replace this project and discard unsaved changes?')) return
   const previous = project
   const request = ++openRequest
@@ -983,5 +983,6 @@ window.addEventListener('beforeunload', event => {
 })
 
 new ResizeObserver(resizeCanvas).observe(area)
+window.markletDesktop?.onOpen(file => { void openFile(new File([file.bytes], file.name), 'project') })
 update()
 void openExample()

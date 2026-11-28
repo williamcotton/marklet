@@ -70,8 +70,9 @@ export async function readProject(file: File) {
   const archive = await openArchive(new Uint8Array(await file.arrayBuffer()))
   const { manifest, readPath } = archive
   const { application, formatVersion, title, id, createdAt } = manifest.document
-  if (application !== 'marklet') {
-    if (application !== 'webstamp' && application !== 'juxtapose' && manifest.passage === undefined) {
+  const handoff = /\.ew-annotate$/iu.test(file.name)
+  if (application !== 'marklet' || handoff) {
+    if (!handoff && application !== 'webstamp' && application !== 'juxtapose' && manifest.passage === undefined) {
       throw new Error('Choose a Webstamp, Juxtapose, Passage, or Marklet document.')
     }
     const snapshot = await archive.readSnapshot()

@@ -10,6 +10,16 @@ files:
 icon: electron/resources/icon.png
 publish: null
 
+fileAssociations:
+  - ext: marklet
+    name: Marklet project
+    mimeType: application/x-marklet
+    role: Editor
+  - ext: ew-annotate
+    name: Evidence Works annotation handoff
+    mimeType: application/x-evidence-works-annotation
+    role: Editor
+
 mac:
   target: dmg
   category: public.app-category.graphics-design

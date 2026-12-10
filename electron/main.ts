@@ -89,12 +89,10 @@ function openEditor(file?: { name: string; bytes: Uint8Array<ArrayBuffer> }) {
   return window
 }
 
-const documentExtension = /\.(marklet|ew-annotate|passage|webstamp|juxtapose)$/iu
 const pendingDocuments: string[] = []
 let ready = false
 
 async function openDocument(path: string) {
-  if (!documentExtension.test(path)) return
   if (!ready) { pendingDocuments.push(path); return }
   try {
     openEditor(await readLocalFile(path, archiveLimits.bytes))
@@ -104,7 +102,7 @@ async function openDocument(path: string) {
 }
 
 function openArguments(args: string[], cwd: string) {
-  for (const value of args.filter(argument => !argument.startsWith('-') && documentExtension.test(argument))) {
+  for (const value of args.filter(argument => argument && !argument.startsWith('-'))) {
     try { void openDocument(value.startsWith('file://') ? fileURLToPath(value) : resolve(cwd, value)) } catch { /* Invalid file URL. */ }
   }
 }

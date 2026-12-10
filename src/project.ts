@@ -1,4 +1,4 @@
-import { archiveLimits, imageDimensions, openArchive, readJson, sha256, writeArchive, type Asset, type Manifest, type Representation, type Snapshot, type FileObservation } from '@evidenceworks/document'
+import { archiveLimits, imageDimensions, openArchive, readJson, recordedCitation, sha256, writeArchive, type Asset, type Manifest, type Representation, type Snapshot, type FileObservation } from '@evidenceworks/document'
 import { readImageMetadata } from '@evidenceworks/document/image-metadata'
 import { toolNames, type Mark } from './annotations'
 import { calloutVariants, magnifications } from './callouts'
@@ -71,18 +71,17 @@ export async function readProject(file: File) {
   const { manifest, readPath } = archive
   const { application, formatVersion, title, id, createdAt } = manifest.document
   const handoff = /\.ew-annotate$/iu.test(file.name)
-  if (application !== 'marklet' || handoff) {
-    if (!handoff && application !== 'webstamp' && application !== 'juxtapose' && manifest.passage === undefined) {
-      throw new Error('Choose a Webstamp, Juxtapose, Passage, or Marklet document.')
-    }
+  if (application !== 'marklet' || formatVersion !== 3 || handoff) {
     const snapshot = await archive.readSnapshot()
     const files = new Map([...snapshot.files].map(([path, bytes]) => [`imports/${path}`, bytes]))
     const relocated = <Entry extends Asset | Representation>(entry: Entry): Entry => ({ ...entry, path: `imports/${entry.path}` })
+    const citation = recordedCitation(manifest)
+    const representations = snapshot.representations.map(entry => relocated(
+      citation && entry.id === snapshot.defaultRepresentation ? { ...entry, citation } : entry))
     return { native: false, project: newProject(title || file.name, file.name, snapshot.defaultRepresentation,
-      snapshot.assets.map(relocated), snapshot.representations.map(relocated), files) }
+      snapshot.assets.map(relocated), representations, files) }
   }
 
-  if (formatVersion !== 3) throw new Error('This file uses an unsupported Marklet format.')
   const state = readJson(await readPath('document.json', archiveLimits.manifest), 'Marklet editor state')
   if (!record(state) || typeof state.imageName !== 'string' || typeof state.canvasEntryId !== 'string'
     || !Array.isArray(state.marks) || !state.marks.every(validMark)

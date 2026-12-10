@@ -1,6 +1,6 @@
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/inter'
-import { filePickerObservation, fitsDisplayImage, imageLimits, metadataGroups } from '@evidenceworks/document'
+import { filePickerObservation, isZip, fitsDisplayImage, imageLimits, metadataGroups } from '@evidenceworks/document'
 import type {} from '../electron/bridge'
 import './style.css'
 import { contains, defaultStyles, drawMark, drawSelection, hitsMark, moveMark, resizeHandles, resizeMark, toolNames, type Mark, type MarkTool, type Point, type ResizeHandle, type Style, type Tool } from './annotations'
@@ -483,13 +483,14 @@ function installProject(next: Project, nextImage: HTMLImageElement) {
 }
 
 async function openFile(file: File, kind?: 'image' | 'project' | 'clipboard') {
-  const isProject = kind ? kind === 'project' : /\.(marklet|ew-annotate|webstamp|juxtapose|passage)$/i.test(file.name)
+  let isProject = kind === 'project'
   if (project && project !== savedProject && !window.confirm('Replace this project and discard unsaved changes?')) return
   const previous = project
   const request = ++openRequest
   loading = true
   renderHeader()
   try {
+    if (!kind) isProject = isZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()))
     const local = !isProject && kind !== 'clipboard' ? await window.markletDesktop?.readSource(file) : undefined
     const observed = kind === 'clipboard' ? undefined : local?.filesystem ?? filePickerObservation(file)
     const image = local ? new Blob([local.bytes], { type: file.type }) : file

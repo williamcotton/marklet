@@ -120,7 +120,7 @@ export const editorMarkup = `
   </main>
 
   <input id="image-input" type="file" accept="image/*" hidden>
-  <input id="project-input" type="file" accept=".marklet,.webstamp,.juxtapose,.passage" hidden>
+  <input id="project-input" type="file" hidden>
   <output id="toast" class="toast" role="status" hidden></output>
 
   <dialog id="source-dialog" aria-labelledby="source-title">

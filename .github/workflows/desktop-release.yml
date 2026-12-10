@@ -1,0 +1,125 @@
+name: Desktop Release
+run-name: Desktop Release ${{ inputs.tag || github.ref_name }}
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build
+        required: true
+        type: string
+
+concurrency:
+  group: desktop-release-${{ inputs.tag || github.ref_name }}
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  prepare:
+    name: Prepare draft release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - name: Verify tag and prepare draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          jq -e --arg tag "$RELEASE_TAG" '"v" + .version == $tag' package.json
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft); then
+            test "$draft" = true
+          else
+            gh release create "$RELEASE_TAG" --draft --verify-tag --generate-notes \
+              --title "Marklet $RELEASE_TAG"
+          fi
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: prepare
+    permissions:
+      contents: write
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x64
+            runner: windows-2025
+            arch: x64
+            asset: Marklet-windows-x64.exe
+          - platform: macOS Apple Silicon
+            runner: macos-15
+            arch: arm64
+            asset: Marklet-mac-arm64.dmg
+          - platform: macOS Intel
+            runner: macos-15-intel
+            arch: x64
+            asset: Marklet-mac-x64.dmg
+          - platform: Linux x64
+            runner: ubuntu-24.04
+            arch: x64
+            asset: Marklet-linux-x86_64.AppImage
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Package Marklet
+        run: npm run build:desktop -- --${{ matrix.arch }}
+      - name: Upload installer to draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INSTALLER: ${{ matrix.asset }}
+        run: |
+          path="release/$INSTALLER"
+          test -s "$path"
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$RELEASE_TAG" "$path" --clobber
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the complete set of installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          assets=(
+            Marklet-windows-x64.exe
+            Marklet-mac-arm64.dmg
+            Marklet-mac-x64.dmg
+            Marklet-linux-x86_64.AppImage
+          )
+          gh release view "$RELEASE_TAG" --json isDraft,assets |
+            jq -e --args '
+              .isDraft and
+              ([.assets[] | select(.state == "uploaded" and .size > 0) | .name] | sort)
+                == ($ARGS.positional | sort)
+            ' "${assets[@]}"
+          gh release edit "$RELEASE_TAG" --draft=false --latest
